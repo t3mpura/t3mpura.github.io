@@ -35,6 +35,7 @@ const GALLERY_IMAGES = [
   if (!gridEl) return;
 
   const activeImages = [...GALLERY_IMAGES];
+  let lightboxImages = activeImages;
   for (let i = activeImages.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [activeImages[i], activeImages[j]] = [activeImages[j], activeImages[i]];
@@ -60,26 +61,71 @@ const GALLERY_IMAGES = [
       img.decoding = "async";
       img.alt = `Gallery photo ${i + 1}`;
       btn.appendChild(img);
-      btn.addEventListener("click", () => openLightbox(i));
+      btn.addEventListener("click", () => openLightbox(activeImages, i));
       gridEl.appendChild(btn);
     });
   }
 
-  function openLightbox(index) {
+  function openLightbox(images, index) {
+    stopAboutSlideshow();
+    lightboxImages = images;
     activeIndex = index;
-    lightboxImg.src = activeImages[activeIndex];
+    lightboxImg.src = lightboxImages[activeIndex];
     lightbox.hidden = false;
   }
 
   function closeLightbox() {
     lightbox.hidden = true;
     lightboxImg.src = "";
+    startAboutSlideshow();
   }
 
   function step(delta) {
-    if (activeImages.length === 0) return;
-    activeIndex = (activeIndex + delta + activeImages.length) % activeImages.length;
-    lightboxImg.src = activeImages[activeIndex];
+    if (lightboxImages.length === 0) return;
+    activeIndex = (activeIndex + delta + lightboxImages.length) % lightboxImages.length;
+    lightboxImg.src = lightboxImages[activeIndex];
+  }
+
+  const aboutPhoto = document.querySelector(".about-photo-trigger");
+  const aboutSlides = aboutPhoto ? [...aboutPhoto.querySelectorAll(".about-photo-slide")] : [];
+  for (let i = aboutSlides.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [aboutSlides[i], aboutSlides[j]] = [aboutSlides[j], aboutSlides[i]];
+  }
+  aboutSlides.forEach((slide, i) => {
+    aboutPhoto.appendChild(slide);
+    slide.classList.toggle("is-active", i === 0);
+  });
+  const aboutImages = aboutSlides.map((slide) => slide.src);
+  let aboutIndex = 0;
+  let aboutTimer;
+
+  function stopAboutSlideshow() {
+    clearInterval(aboutTimer);
+    aboutTimer = undefined;
+  }
+
+  function startAboutSlideshow() {
+    if (!aboutPhoto || aboutTimer || document.hidden || lightbox && !lightbox.hidden ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    aboutTimer = setInterval(() => {
+      aboutSlides[aboutIndex].classList.remove("is-active");
+      aboutIndex = (aboutIndex + 1) % aboutSlides.length;
+      aboutSlides[aboutIndex].classList.add("is-active");
+    }, 5000);
+  }
+
+  if (aboutPhoto) {
+    aboutPhoto.addEventListener("click", () => openLightbox(aboutImages, aboutIndex));
+    aboutPhoto.addEventListener("pointerenter", stopAboutSlideshow);
+    aboutPhoto.addEventListener("pointerleave", startAboutSlideshow);
+    aboutPhoto.addEventListener("focus", stopAboutSlideshow);
+    aboutPhoto.addEventListener("blur", startAboutSlideshow);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stopAboutSlideshow();
+      else startAboutSlideshow();
+    });
+    startAboutSlideshow();
   }
 
   lightboxClose.addEventListener("click", closeLightbox);
